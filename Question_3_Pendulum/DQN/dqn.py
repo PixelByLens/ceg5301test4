@@ -44,8 +44,10 @@ class ConvNet(nn.Module):
         self.feature_extraction = nn.Sequential(
             # Conv2d(input channels, output channels, kernel_size, stride)
             nn.Conv2d(STATE_LEN, 8, kernel_size=8, stride=2),
-            
+            nn.ReLU(),
             # TODO: ADD SUITABLE CNN LAYERS TO ACHIEVE BETTER PERFORMANCE
+            nn.Conv2d(8, 8, kernel_size=4, stride=2),
+            nn.ReLU(),
         )
            
         # action value
