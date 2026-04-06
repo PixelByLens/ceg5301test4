@@ -44,14 +44,20 @@ class ConvNet(nn.Module):
         self.feature_extraction = nn.Sequential(
             # Conv2d(input channels, output channels, kernel_size, stride)
             nn.Conv2d(STATE_LEN, 8, kernel_size=8, stride=2),
-            
+            nn.ReLU(),
             # TODO: ADD SUITABLE CNN LAYERS TO ACHIEVE BETTER PERFORMANCE
+            nn.Conv2d(8, 8, kernel_size=4, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(8, 16, kernel_size=3, stride=1, padding=1),
+            nn.ReLU(),
         )
            
-        # action value
-        self.fc_q = nn.Linear(8 * 8 * 8 + N_TILE * N_STATE, N_ACTIONS) 
-        
         # TODO: ADD SUITABLE FULLY CONNECTED LAYERS TO ACHIEVE BETTER PERFORMANCE
+        # flatten image features (16 * 8 * 8) and concatenate tiled velocity features (N_TILE * N_STATE)
+        self.fc_0 = nn.Linear(16 * 8 * 8 + N_TILE * N_STATE, 256)
+        self.fc_1 = nn.Linear(256, 128)
+        # action value head
+        self.fc_q = nn.Linear(128, N_ACTIONS)
         
         # initialization    
         for m in self.modules():
