@@ -50,10 +50,12 @@ class ConvNet(nn.Module):
             nn.ReLU(),
         )
            
-        # action value
-        self.fc_q = nn.Linear(8 * 8 * 8 + N_TILE * N_STATE, N_ACTIONS) 
-        
         # TODO: ADD SUITABLE FULLY CONNECTED LAYERS TO ACHIEVE BETTER PERFORMANCE
+        # flatten image features (16 * 8 * 8) and concatenate tiled velocity features (N_TILE * N_STATE)
+        self.fc_0 = nn.Linear(16 * 8 * 8 + N_TILE * N_STATE, 256)
+        self.fc_1 = nn.Linear(256, 128)
+        # action value head
+        self.fc_q = nn.Linear(128, N_ACTIONS)
         
         # initialization    
         for m in self.modules():
