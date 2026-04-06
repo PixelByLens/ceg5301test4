@@ -48,18 +48,11 @@ class ConvNet(nn.Module):
             # TODO: ADD SUITABLE CNN LAYERS TO ACHIEVE BETTER PERFORMANCE
             nn.Conv2d(8, 8, kernel_size=4, stride=2),
             nn.ReLU(),
-            nn.Conv2d(8, 16, kernel_size=3, stride=1, padding=1),
-            nn.ReLU(),
         )
            
         # TODO: ADD SUITABLE FULLY CONNECTED LAYERS TO ACHIEVE BETTER PERFORMANCE
-        # infer flattened CNN feature dimension dynamically to avoid hard-coded shape mismatch
-        with torch.no_grad():
-            dummy = torch.zeros(1, STATE_LEN, 42, 42)
-            feature_dim = self.feature_extraction(dummy).view(1, -1).size(1)
-
-        # flatten image features and concatenate tiled velocity features (N_TILE * N_STATE)
-        self.fc_0 = nn.Linear(feature_dim + N_TILE * N_STATE, 256)
+        # flatten image features (16 * 8 * 8) and concatenate tiled velocity features (N_TILE * N_STATE)
+        self.fc_0 = nn.Linear(16 * 8 * 8 + N_TILE * N_STATE, 256)
         self.fc_1 = nn.Linear(256, 128)
         # action value head
         self.fc_q = nn.Linear(128, N_ACTIONS)
