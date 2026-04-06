@@ -44,14 +44,25 @@ class ConvNet(nn.Module):
         self.feature_extraction = nn.Sequential(
             # Conv2d(input channels, output channels, kernel_size, stride)
             nn.Conv2d(STATE_LEN, 8, kernel_size=8, stride=2),
-            
+            nn.ReLU(),
             # TODO: ADD SUITABLE CNN LAYERS TO ACHIEVE BETTER PERFORMANCE
+            nn.Conv2d(8, 8, kernel_size=4, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(8, 16, kernel_size=3, stride=1, padding=1),
+            nn.ReLU(),
         )
            
-        # action value
-        self.fc_q = nn.Linear(8 * 8 * 8 + N_TILE * N_STATE, N_ACTIONS) 
-        
         # TODO: ADD SUITABLE FULLY CONNECTED LAYERS TO ACHIEVE BETTER PERFORMANCE
+        # infer flattened CNN feature dimension dynamically to avoid hard-coded shape mismatch
+        with torch.no_grad():
+            dummy = torch.zeros(1, STATE_LEN, 42, 42)
+            feature_dim = self.feature_extraction(dummy).view(1, -1).size(1)
+
+        # flatten image features and concatenate tiled velocity features (N_TILE * N_STATE)
+        self.fc_0 = nn.Linear(feature_dim + N_TILE * N_STATE, 256)
+        self.fc_1 = nn.Linear(256, 128)
+        # action value head
+        self.fc_q = nn.Linear(128, N_ACTIONS)
         
         # initialization    
         for m in self.modules():
@@ -133,17 +144,34 @@ class DQN(object):
         self.replay_buffer.read_list(buffer_path)
 
     def choose_action(self, s, epsilon, idling):
-        
-        # TODO: REPLACE THE FOLLOWING PLACEHOLDER CODE WITH YOUR CODE
-
         # NOTE: If you enabled multiple threading (N_ENVS number of environments), then you should sample N_ENVS number of
         # actions that matches the number of environments. E.g.,
         # action = np.random.randint(0, N_ACTIONS, N_ENVS)
         # where N_ENVS can be inferred from the appropriate dimensions of s (which stacks the states from all N_ENVS env's).
-        # For example:
         image = np.stack([item[0] for item in s])
+        state = np.stack([item[1] for item in s])
         N_ENVS = image.shape[0]
-        action = np.random.randint(0, N_ACTIONS, N_ENVS)
+
+        # keep random action for dependency/idling checks
+        if idling:
+            return np.random.randint(0, N_ACTIONS, N_ENVS)
+
+        image = torch.FloatTensor(image)
+        state = torch.FloatTensor(state)
+
+        if USE_GPU:
+            image = image.cuda()
+            state = state.cuda()
+
+        # epsilon-greedy policy
+        if np.random.uniform() >= epsilon:
+            # greedy action from predicted Q(s, ·)
+            with torch.no_grad():
+                action_value = self.pred_net(image, state)
+                action = torch.argmax(action_value, dim=1).data.cpu().numpy()
+        else:
+            # random exploration
+            action = np.random.randint(0, N_ACTIONS, N_ENVS)
         
         return action
 
@@ -152,9 +180,45 @@ class DQN(object):
         self.replay_buffer.add(s, a, r, s_, float(done))
 
     def learn(self):
-    
-        # TODO: REPLACE THE FOLLOWING PLACEHOLDER CODE WITH YOUR CODE
-        
-        loss = 1
-        
-        return loss
+        self.learn_step_counter += 1
+        # target network soft update
+        if self.learn_step_counter % TARGET_REPLACE_ITER == 0:
+            self.update_target(self.target_net, self.pred_net, 1e-2)
+
+        b_i, b_s, b_a, b_r, b_i_, b_s_, b_d = self.replay_buffer.sample(BATCH_SIZE)
+
+        b_i = torch.FloatTensor(b_i)
+        b_s = torch.FloatTensor(b_s)
+        b_a = torch.LongTensor(b_a)
+        b_r = torch.FloatTensor(b_r)
+        b_i_ = torch.FloatTensor(b_i_)
+        b_s_ = torch.FloatTensor(b_s_)
+        b_d = torch.FloatTensor(b_d)
+
+        if USE_GPU:
+            b_i, b_s, b_a, b_r, b_i_, b_s_, b_d = (
+                b_i.cuda(),
+                b_s.cuda(),
+                b_a.cuda(),
+                b_r.cuda(),
+                b_i_.cuda(),
+                b_s_.cuda(),
+                b_d.cuda(),
+            )
+
+        # current Q-values for sampled actions
+        q_eval_all = self.pred_net(b_i, b_s)
+        q_eval = q_eval_all.gather(1, b_a.view(-1, 1)).squeeze(1)
+
+        # Bellman target using target network
+        with torch.no_grad():
+            q_next = self.target_net(b_i_, b_s_).max(dim=1)[0]
+            q_target = b_r + GAMMA * (1.0 - b_d) * q_next
+
+        loss = self.loss_function(q_eval, q_target)
+
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()
+
+        return loss.item()

@@ -1,0 +1,17 @@
+Source: CEG_5301_Assignment-5_AY25_26_Sem2.pdf
+
+Question 3. (Programming). Implement Deep Q-learning Network (DQN) to balance an inverted pendulum
+from the OpenAI Gym environment. The provided code is incomplete; once completed, train.py should be
+able to control the pendulum to keep upright after training.
+
+Tasks:
+1) Fill in TODO blanks in dqn.py to develop a DQN agent where the Q-network takes 4 consecutive images
+   as input (state s), and outputs values for all actions Q(s, ·).
+2) Run train.py to train a model that keeps the pendulum upright; record a video showing upright control;
+   comment in the report on time to converge / achieve good performance.
+3) Plot mean_ep_100_return against used_step for each agent; tune parameters in train.py and comment
+   on how parameter changes affect return curves.
+
+Submission related to Q3:
+- Include ready-to-run Q3 code and saved CNN model files and plot data files (do not include replay buffer).
+- Include one successful balancing video under the developed agent.
