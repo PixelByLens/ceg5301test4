@@ -48,8 +48,6 @@ class ConvNet(nn.Module):
             # TODO: ADD SUITABLE CNN LAYERS TO ACHIEVE BETTER PERFORMANCE
             nn.Conv2d(8, 8, kernel_size=4, stride=2),
             nn.ReLU(),
-            nn.Conv2d(8, 16, kernel_size=3, stride=1, padding=1),
-            nn.ReLU(),
         )
            
         # TODO: ADD SUITABLE FULLY CONNECTED LAYERS TO ACHIEVE BETTER PERFORMANCE
